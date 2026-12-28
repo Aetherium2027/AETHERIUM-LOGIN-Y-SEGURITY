@@ -22,7 +22,7 @@ Esta versión adapta la base 0.4.0 al servidor Paper 26.4.1 y Java 25, conservan
 - Paper 26.4.1
 - Java 25
 - Paper API `26.4.1.build.+`
-- Gradle 9.8
+- Gradle 9.9.4
 
 ## Clave de cifrado TOTP
 
