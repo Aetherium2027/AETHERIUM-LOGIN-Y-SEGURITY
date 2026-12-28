@@ -57,35 +57,36 @@ public final class AuthenticationService {
             throws SQLException {
         if (username == null || !username.matches("[A-Za-z0-9_]{3,16}") || password == null) {
             wipe(password);
-            return LoginResult.INVALID_CREDENTIALS;
+            return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
         }
         Optional<Account> found = repository.findByUsername(username);
         if (found.isEmpty()) {
-            // Keep a broadly similar password-hash cost for unknown usernames.
             char[] dummy = "not-a-real-user-password".toCharArray();
             hasher.hash(dummy);
             wipe(password);
-            return LoginResult.INVALID_CREDENTIALS;
+            return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
         }
         Account account = found.get();
         long now = Instant.now().getEpochSecond();
         SecurityState state = repository.securityState(account.uuid());
         if (state.locked(now)) {
             wipe(password);
-            return LoginResult.LOCKED;
+            return LoginResult.of(LoginStatus.LOCKED);
         }
         if (!hasher.verify(account.passwordHash(), password)) {
             SecurityState updated = repository.recordFailure(account.uuid(), maxAttempts, lockoutSeconds, now);
-            return updated.locked(now) ? LoginResult.LOCKED : LoginResult.INVALID_CREDENTIALS;
+            return LoginResult.of(updated.locked(now) ? LoginStatus.LOCKED : LoginStatus.INVALID_CREDENTIALS);
         }
-        if (administrator && requireAdminTotp && !account.totpEnabled()) return LoginResult.TOTP_ENROLLMENT_REQUIRED;
+        if (administrator && requireAdminTotp && !account.totpEnabled())
+            return LoginResult.of(LoginStatus.TOTP_ENROLLMENT_REQUIRED);
         if (account.totpEnabled()) {
-            if (totpCode == null || account.encryptedTotpSecret() == null) return LoginResult.TOTP_REQUIRED;
+            if (totpCode == null || account.encryptedTotpSecret() == null)
+                return LoginResult.of(LoginStatus.TOTP_REQUIRED);
             byte[] secret = secretCipher.decrypt(account.encryptedTotpSecret());
             try {
                 if (!Totp.verify(secret, totpCode, now, 30, 1)) {
                     SecurityState updated = repository.recordFailure(account.uuid(), maxAttempts, lockoutSeconds, now);
-                    return updated.locked(now) ? LoginResult.LOCKED : LoginResult.INVALID_TOTP;
+                    return LoginResult.of(updated.locked(now) ? LoginStatus.LOCKED : LoginStatus.INVALID_TOTP);
                 }
             } finally { java.util.Arrays.fill(secret, (byte) 0); }
         }
@@ -95,10 +96,10 @@ public final class AuthenticationService {
         String sessionToken = Base64.getUrlEncoder().withoutPadding().encodeToString(token);
         java.util.Arrays.fill(token, (byte) 0);
         sessions.put(hashToken(sessionToken), new Session(account.uuid(), now + 12 * 60 * 60));
-        return LoginResult.success(sessionToken, account.uuid());
+        return new LoginResult(LoginStatus.AUTHENTICATED, sessionToken, account.uuid());
     }
 
-    /** Starts 2FA enrollment; caller must deliver the seed through a private HTTPS client flow. */
+    /** Seed is returned to the caller only for delivery through a private HTTPS client flow. */
     public String beginTotpEnrollment(UUID uuid) throws SQLException {
         byte[] secret = Totp.newSecret();
         String encrypted = secretCipher.encrypt(secret);
@@ -108,7 +109,6 @@ public final class AuthenticationService {
         return seed;
     }
 
-    /** Activates 2FA only after a valid first code is supplied. */
     public boolean confirmTotpEnrollment(UUID uuid, String code) throws SQLException {
         Optional<Account> account = repository.findByUuid(uuid);
         if (account.isEmpty() || account.get().encryptedTotpSecret() == null) return false;
@@ -122,13 +122,19 @@ public final class AuthenticationService {
 
     public boolean validateSession(String token) {
         if (token == null || token.length() < 40 || token.length() > 64) return false;
-        Session session = sessions.get(hashToken(token));
+        String key = hashToken(token);
+        Session session = sessions.get(key);
         if (session == null) return false;
         if (session.expiresAt() <= Instant.now().getEpochSecond()) {
-            sessions.remove(hashToken(token));
+            sessions.remove(key);
             return false;
         }
         return true;
+    }
+
+    public Optional<UUID> sessionAccount(String token) {
+        if (!validateSession(token)) return Optional.empty();
+        return Optional.ofNullable(sessions.get(hashToken(token))).map(Session::accountId);
     }
 
     public void revokeSession(String token) {
@@ -148,17 +154,13 @@ public final class AuthenticationService {
     }
 
     private record Session(UUID accountId, long expiresAt) {}
+
     public enum RegistrationResult { CREATED, ALREADY_EXISTS, INVALID_INPUT, WEAK_PASSWORD }
-    public enum LoginResult {
-        INVALID_CREDENTIALS, LOCKED, TOTP_REQUIRED, TOTP_ENROLLMENT_REQUIRED, INVALID_TOTP, AUTHENTICATED;
-        private String token;
-        private UUID accountId;
-        static LoginResult success(String token, UUID uuid) {
-            AUTHENTICATED.token = token;
-            AUTHENTICATED.accountId = uuid;
-            return AUTHENTICATED;
-        }
-        public String sessionToken() { return token; }
-        public UUID accountId() { return accountId; }
+    public enum LoginStatus {
+        INVALID_CREDENTIALS, LOCKED, TOTP_REQUIRED, TOTP_ENROLLMENT_REQUIRED,
+        INVALID_TOTP, AUTHENTICATED
+    }
+    public record LoginResult(LoginStatus status, String sessionToken, UUID accountId) {
+        static LoginResult of(LoginStatus status) { return new LoginResult(status, null, null); }
     }
 }
