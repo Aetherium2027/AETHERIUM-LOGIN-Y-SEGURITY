@@ -4,7 +4,6 @@ import io.aetherium.login.auth.AuthenticationService;
 import io.aetherium.login.auth.PasswordHasher;
 import io.aetherium.login.auth.TotpSecretCipher;
 import io.aetherium.login.storage.AccountRepository;
-import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -21,12 +20,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 public final class AetheriumLoginPlugin extends JavaPlugin {
     private AccountRepository accounts;
     private AuthenticationService authentication;
     private String authenticationStatus = "no inicializado";
-    private final Set<UUID> authenticatedPlayers = ConcurrentHashMap.newKeySet();
+    private final ConcurrentMap<UUID, String> playerSessions = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -47,7 +47,7 @@ public final class AetheriumLoginPlugin extends JavaPlugin {
                     getConfig().getInt("security.login.max-attempts", 5),
                     getConfig().getLong("security.login.lockout-seconds", 300),
                     getConfig().getBoolean("accounts.require-2fa-for-admins", true));
-            authenticationStatus = "API lista; ingreso por ventana de anvil";
+            authenticationStatus = "API lista; ingreso temporal por ventana de anvil";
         } catch (Exception exception) {
             getLogger().severe("Could not initialize secure account services: " + exception.getMessage());
             getServer().getPluginManager().disablePlugin(this);
@@ -95,7 +95,8 @@ public final class AetheriumLoginPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        authenticatedPlayers.clear();
+        playerSessions.keySet().forEach(this::endSession);
+        if (authentication != null) authentication.clearSessions();
         if (accounts != null) {
             try { accounts.close(); }
             catch (SQLException exception) {
@@ -106,9 +107,20 @@ public final class AetheriumLoginPlugin extends JavaPlugin {
 
     public AccountRepository accounts() { return accounts; }
     public AuthenticationService authentication() { return authentication; }
-    public boolean isAuthenticated(UUID uuid) { return authenticatedPlayers.contains(uuid); }
+    public boolean isAuthenticated(UUID uuid) {
+        String token = playerSessions.get(uuid);
+        return token != null && authentication != null && authentication.validateSession(token);
+    }
+    public void startSession(UUID uuid, String token) {
+        endSession(uuid);
+        playerSessions.put(uuid, token);
+    }
+    public void endSession(UUID uuid) {
+        String token = playerSessions.remove(uuid);
+        if (token != null && authentication != null) authentication.revokeSession(token);
+    }
     public void markAuthenticated(UUID uuid, boolean value) {
-        if (value) authenticatedPlayers.add(uuid); else authenticatedPlayers.remove(uuid);
+        if (!value) endSession(uuid);
     }
 
     @Override
