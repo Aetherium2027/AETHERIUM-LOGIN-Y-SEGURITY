@@ -5,8 +5,10 @@ Plugin Paper para cuentas AETHERIUM, autenticación y controles de seguridad.
 ## Estado de la rama 0.4.0
 
 Esta versión ajusta el flujo de credenciales para que el jugador elija su propio usuario AETHERIUM:
-- **Registro:** usuario elegido por el jugador, contraseña y repetición de contraseña. El registro sólo continúa si ambas contraseñas coinciden.
-- **Inicio de sesión:** únicamente usuario y contraseña. La repetición de contraseña nunca se solicita al iniciar sesión.
+- **Registro:** usuario privado de AETHERIUM elegido por el jugador, contraseña y repetición de contraseña. El registro sólo continúa si ambas contraseñas coinciden.
+- **Inicio de sesión:** únicamente usuario privado de AETHERIUM y contraseña. La repetición de contraseña nunca se solicita al iniciar sesión.
+- **El usuario privado NO cambia el nombre visible del jugador en Minecraft.** Por ejemplo, el perfil puede seguir apareciendo como `alcusero` dentro del servidor mientras usa `aetherium` como identificador privado para entrar a su cuenta.
+- Cada cuenta AETHERIUM queda vinculada al UUID real que Paper obtiene de la conexión. En el login se comprueba que ese UUID coincida con el propietario de la cuenta; conocer el usuario privado y la contraseña no permite iniciar sesión desde otra identidad de Minecraft.
 - Los campos se solicitan en ventanas privadas del plugin; no se aceptan credenciales como argumentos de comandos ni en el chat.
 - SQLite con cuentas vinculadas al UUID que Paper obtiene de la conexión del jugador.
 - Contraseñas con Argon2id y política de 12 a 128 caracteres.
