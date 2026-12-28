@@ -63,6 +63,7 @@ public final class AccountCommands implements CommandExecutor {
         }
         if (command.getName().equalsIgnoreCase("logout")) {
             sessions.remove(player.getUniqueId());
+            plugin.markAuthenticated(player.getUniqueId(), false);
             player.sendMessage("§eSesión AETHERIUM cerrada.");
             return true;
         }
