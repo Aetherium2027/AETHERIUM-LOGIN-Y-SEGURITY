@@ -2,18 +2,20 @@
 
 Plugin Paper para cuentas AETHERIUM, autenticación y controles de seguridad.
 
-## Estado de esta rama 0.1.0
+## Estado de la rama 0.3.0
 
-Implementación inicial del backend:
-- Persistencia SQLite con cuentas ligadas al UUID de Minecraft.
-- Contraseñas con Argon2id; política mínima de 12 caracteres.
-- Límite de intentos y bloqueo temporal por cuenta.
-- TOTP RFC 6238, secretos cifrados con AES-256-GCM.
-- Tokens de sesión aleatorios, almacenados en memoria como hashes y con expiración de 12 horas.
-- Puente opcional al `ModuleRegistry` de AETHERIUM-CORE.
-- Workflow CI con Gradle 8.12.1 y Java 21.
+Esta rama endurece el backend y el ciclo de vida de las sesiones:
+- SQLite con cuentas vinculadas al UUID que Paper obtiene de la conexión del jugador.
+- Contraseñas con Argon2id y política de 12 a 128 caracteres.
+- Bloqueo temporal por intentos fallidos.
+- TOTP RFC 6238; semillas cifradas con AES-256-GCM.
+- Tokens de sesión aleatorios; sólo se almacena su hash y expiran a las 12 horas.
+- Revocación del token al cerrar sesión, desconectarse o apagar el plugin.
+- El gate previo al login bloquea movimiento, interacción, inventario, chat, construcción, consumo, intercambio de mano, drops, pickups y daño iniciado por el jugador.
+- Operaciones Argon2id/SQLite desde los comandos se ejecutan fuera del hilo principal de Paper.
+- Gradle 8.12.1 y Java 21.
 
-**No es una versión lista para producción.** Todavía no existe el canal HTTPS privado ni la interfaz Fabric/Visual para que los jugadores envíen credenciales de forma segura. No se bloquea el acceso al servidor ni se solicitan contraseñas por chat.
+**No es una versión lista para producción.** La entrada temporal continúa usando la ventana anvil de Paper. El endpoint HTTPS privado que conectará Visual2 Extension con este plugin todavía no está implementado. Tampoco están terminados el alta guiada de 2FA ni la recuperación de cuentas.
 
 ## Requisitos
 
@@ -23,15 +25,9 @@ Implementación inicial del backend:
 
 ## Clave de cifrado TOTP
 
-El plugin necesita una clave externa llamada `AETHERIUM_TOTP_KEY`. Generá 32 bytes aleatorios y codificalos en Base64; configurala como variable de entorno del proceso que ejecuta Paper. Nunca la guardes en Git, en `config.yml` ni en mensajes de consola.
+En el primer arranque el plugin genera `plugins/AetheriumLogin/totp.key`, con 32 bytes aleatorios codificados en Base64. El archivo se protege con permisos de propietario en sistemas POSIX. En Windows, restringí manualmente los permisos NTFS para que sólo la cuenta del servidor pueda leerlo.
 
-Ejemplo de generación local (no subir el resultado al repositorio):
-
-```bash
-openssl rand -base64 32
-```
-
-Sin esta variable, SQLite puede inicializarse pero la API de autenticación permanece deshabilitada. La pérdida de la clave impide descifrar las semillas TOTP existentes; guardá una copia segura fuera del servidor.
+**No borres ni reemplaces esta clave después de activar 2FA:** las semillas existentes no podrán descifrarse. Hacé una copia de seguridad segura fuera del servidor. No subas el archivo a Git ni lo compartas.
 
 ## Compilar
 
@@ -39,16 +35,18 @@ Sin esta variable, SQLite puede inicializarse pero la API de autenticación perm
 gradle clean verifyPluginJar
 ```
 
-El JAR se genera en `build/libs/`.
+El JAR se genera en `build/libs/`. GitHub Actions publica el artefacto `aetherium-login-security-0.3.0` cuando la compilación termina correctamente.
 
-## Interfaz y transporte pendiente
+## Transporte del cliente: pendiente
 
-La interfaz debe enviar credenciales desde un cliente confiable a un endpoint HTTPS con certificado válido, protección anti-CSRF/replay, límites por IP y cuenta, y validación estricta del UUID en el servidor. No se aceptarán contraseñas en chat, comandos, plugin messages sin cifrado ni datos de identidad declarados por el cliente.
+Visual2 Extension no debe enviar contraseñas por chat, argumentos de comandos ni plugin messages sin cifrado. La siguiente fase implementará un canal HTTPS con certificado válido, desafíos de un solo uso vinculados a la conexión real de Paper, protección contra replay, límites por IP/cuenta y validación de identidad exclusivamente del lado servidor. No se confiará en UUID declarados libremente por el cliente.
+
+Hasta que ese transporte exista y se pruebe, no habilites este plugin como sistema de autenticación de producción ni expongas credenciales.
 
 ## Integración CORE
 
-Se registra opcionalmente el módulo `aetherium:login-security` mediante el servicio público `ModuleRegistry` de AETHERIUM-CORE. CORE no es obligatorio para el almacenamiento y la API de autenticación.
+Se registra opcionalmente el módulo `aetherium:login-security` mediante el servicio público `ModuleRegistry` de AETHERIUM-CORE. CORE no es obligatorio para el almacenamiento ni para la API de autenticación.
 
-## Política
+## Política de cuentas
 
-Minecraft Premium ya autentica la sesión Microsoft; eso no reemplaza la cuenta AETHERIUM. La cuenta AETHERIUM tiene credenciales propias. 2FA obligatorio para administradores y opcional para jugadores, activable por cuenta.
+Minecraft Premium ya autentica la sesión Microsoft; eso no reemplaza la cuenta AETHERIUM. Todos los jugadores, incluidos los Premium, tendrán credenciales AETHERIUM propias. El 2FA será obligatorio para administradores y opcional para jugadores.
