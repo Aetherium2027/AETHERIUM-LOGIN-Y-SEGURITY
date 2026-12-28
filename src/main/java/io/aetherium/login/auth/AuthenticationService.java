@@ -13,7 +13,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-/** Backend authentication API. Call from an async worker, never from the Paper main thread. */
 public final class AuthenticationService {
     private final AccountRepository repository;
     private final PasswordHasher hasher;
@@ -35,8 +34,7 @@ public final class AuthenticationService {
         this.requireAdminTotp = requireAdminTotp;
     }
 
-    public RegistrationResult register(UUID minecraftUuid, String username, char[] password)
-            throws SQLException {
+    public RegistrationResult register(UUID minecraftUuid, String username, char[] password) throws SQLException {
         if (minecraftUuid == null || username == null || !username.matches("[A-Za-z0-9_]{3,16}")) {
             wipe(password);
             return RegistrationResult.INVALID_INPUT;
@@ -50,15 +48,9 @@ public final class AuthenticationService {
                 ? RegistrationResult.CREATED : RegistrationResult.ALREADY_EXISTS;
     }
 
-    /**
-     * The private AETHERIUM username is only a login identifier. It never renames the
-     * Minecraft profile. A successful login must match the UUID Paper authenticated
-     * for the currently connected player as well as the username and password.
-     */
     public LoginResult authenticate(UUID minecraftUuid, String username, char[] password,
                                     String totpCode, boolean administrator) throws SQLException {
-        if (minecraftUuid == null || username == null
-                || !username.matches("[A-Za-z0-9_]{3,16}") || password == null) {
+        if (minecraftUuid == null || username == null || !username.matches("[A-Za-z0-9_]{3,16}") || password == null) {
             wipe(password);
             return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
         }
@@ -68,7 +60,6 @@ public final class AuthenticationService {
             return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
         }
         Account account = found.get();
-        // Do not allow another Minecraft identity to claim this AETHERIUM account.
         if (!account.uuid().equals(minecraftUuid)) {
             burnDummyHash(password);
             return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
@@ -111,7 +102,10 @@ public final class AuthenticationService {
         finally { wipe(dummy); wipe(password); }
     }
 
-    /** Seed is returned only to a future authenticated private client flow. */
+    public boolean isTotpEnabled(UUID uuid) throws SQLException {
+        return repository.findByUuid(uuid).map(Account::totpEnabled).orElse(false);
+    }
+
     public String beginTotpEnrollment(UUID uuid) throws SQLException {
         byte[] secret = Totp.newSecret();
         try {
@@ -168,12 +162,8 @@ public final class AuthenticationService {
     }
 
     private record Session(UUID accountId, long expiresAt) {}
-
     public enum RegistrationResult { CREATED, ALREADY_EXISTS, INVALID_INPUT, WEAK_PASSWORD }
-    public enum LoginStatus {
-        INVALID_CREDENTIALS, LOCKED, TOTP_REQUIRED, TOTP_ENROLLMENT_REQUIRED,
-        INVALID_TOTP, AUTHENTICATED
-    }
+    public enum LoginStatus { INVALID_CREDENTIALS, LOCKED, TOTP_REQUIRED, TOTP_ENROLLMENT_REQUIRED, INVALID_TOTP, AUTHENTICATED }
     public record LoginResult(LoginStatus status, String sessionToken, UUID accountId) {
         static LoginResult of(LoginStatus status) { return new LoginResult(status, null, null); }
     }
