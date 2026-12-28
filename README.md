@@ -2,9 +2,14 @@
 
 Plugin Paper para cuentas AETHERIUM, autenticación y controles de seguridad.
 
-## Estado de la rama 0.3.0
+## Estado de la rama 0.4.0
 
-Esta rama endurece el backend y el ciclo de vida de las sesiones:
+Esta versión ajusta el flujo de credenciales para que el jugador elija su propio usuario AETHERIUM:
+- **Registro:** usuario privado de AETHERIUM elegido por el jugador, contraseña y repetición de contraseña. El registro sólo continúa si ambas contraseñas coinciden.
+- **Inicio de sesión:** únicamente usuario privado de AETHERIUM y contraseña. La repetición de contraseña nunca se solicita al iniciar sesión.
+- **El usuario privado NO cambia el nombre visible del jugador en Minecraft.** Por ejemplo, el perfil puede seguir apareciendo como `alcusero` dentro del servidor mientras usa `aetherium` como identificador privado para entrar a su cuenta.
+- Cada cuenta AETHERIUM queda vinculada al UUID real que Paper obtiene de la conexión. En el login se comprueba que ese UUID coincida con el propietario de la cuenta; conocer el usuario privado y la contraseña no permite iniciar sesión desde otra identidad de Minecraft.
+- Los campos se solicitan en ventanas privadas del plugin; no se aceptan credenciales como argumentos de comandos ni en el chat.
 - SQLite con cuentas vinculadas al UUID que Paper obtiene de la conexión del jugador.
 - Contraseñas con Argon2id y política de 12 a 128 caracteres.
 - Bloqueo temporal por intentos fallidos.
@@ -15,7 +20,7 @@ Esta rama endurece el backend y el ciclo de vida de las sesiones:
 - Operaciones Argon2id/SQLite desde los comandos se ejecutan fuera del hilo principal de Paper.
 - Gradle 8.12.1 y Java 21.
 
-**No es una versión lista para producción.** La entrada temporal continúa usando la ventana anvil de Paper. El endpoint HTTPS privado que conectará Visual2 Extension con este plugin todavía no está implementado. Tampoco están terminados el alta guiada de 2FA ni la recuperación de cuentas.
+**No es una versión lista para producción.** La entrada temporal continúa usando ventanas anvil de Paper. El endpoint HTTPS privado que conectará Visual2 Extension con este plugin todavía no está implementado. Tampoco están terminados el alta guiada de 2FA ni la recuperación de cuentas.
 
 ## Requisitos
 
@@ -35,7 +40,7 @@ En el primer arranque el plugin genera `plugins/AetheriumLogin/totp.key`, con 32
 gradle clean verifyPluginJar
 ```
 
-El JAR se genera en `build/libs/`. GitHub Actions publica el artefacto `aetherium-login-security-0.3.0` cuando la compilación termina correctamente.
+El JAR se genera en `build/libs/`. GitHub Actions publica el artefacto `aetherium-login-security-0.4.0` cuando la compilación termina correctamente.
 
 ## Transporte del cliente: pendiente
 
