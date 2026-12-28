@@ -1,0 +1,15 @@
+name: AetheriumLogin
+version: ${version}
+main: io.aetherium.login.AetheriumLoginPlugin
+api-version: '1.21'
+softdepend: [AetheriumCore]
+description: AETHERIUM account registration, authentication and security services.
+commands:
+  asecurity:
+    description: AETHERIUM Login & Security status.
+    usage: /asecurity status
+    permission: aetherium.security.admin
+permissions:
+  aetherium.security.admin:
+    description: View AETHERIUM Login & Security status.
+    default: op
