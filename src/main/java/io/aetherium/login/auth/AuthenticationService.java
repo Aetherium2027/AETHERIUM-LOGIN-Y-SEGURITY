@@ -50,20 +50,29 @@ public final class AuthenticationService {
                 ? RegistrationResult.CREATED : RegistrationResult.ALREADY_EXISTS;
     }
 
-    public LoginResult authenticate(String username, char[] password, String totpCode, boolean administrator)
-            throws SQLException {
-        if (username == null || !username.matches("[A-Za-z0-9_]{3,16}") || password == null) {
+    /**
+     * The private AETHERIUM username is only a login identifier. It never renames the
+     * Minecraft profile. A successful login must match the UUID Paper authenticated
+     * for the currently connected player as well as the username and password.
+     */
+    public LoginResult authenticate(UUID minecraftUuid, String username, char[] password,
+                                    String totpCode, boolean administrator) throws SQLException {
+        if (minecraftUuid == null || username == null
+                || !username.matches("[A-Za-z0-9_]{3,16}") || password == null) {
             wipe(password);
             return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
         }
         Optional<Account> found = repository.findByUsername(username);
         if (found.isEmpty()) {
-            char[] dummy = "not-a-real-user-password".toCharArray();
-            hasher.hash(dummy);
-            wipe(password);
+            burnDummyHash(password);
             return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
         }
         Account account = found.get();
+        // Do not allow another Minecraft identity to claim this AETHERIUM account.
+        if (!account.uuid().equals(minecraftUuid)) {
+            burnDummyHash(password);
+            return LoginResult.of(LoginStatus.INVALID_CREDENTIALS);
+        }
         long now = Instant.now().getEpochSecond();
         SecurityState state = repository.securityState(account.uuid());
         if (state.locked(now)) {
@@ -94,6 +103,12 @@ public final class AuthenticationService {
         java.util.Arrays.fill(token, (byte) 0);
         sessions.put(hashToken(sessionToken), new Session(account.uuid(), now + 12 * 60 * 60));
         return new LoginResult(LoginStatus.AUTHENTICATED, sessionToken, account.uuid());
+    }
+
+    private void burnDummyHash(char[] password) {
+        char[] dummy = "not-a-real-user-password".toCharArray();
+        try { hasher.hash(dummy); }
+        finally { wipe(dummy); wipe(password); }
     }
 
     /** Seed is returned only to a future authenticated private client flow. */
