@@ -61,6 +61,7 @@ public final class AetheriumLoginPlugin extends JavaPlugin {
         Objects.requireNonNull(getCommand("registro")).setExecutor(accountCommands);
         Objects.requireNonNull(getCommand("login")).setExecutor(accountCommands);
         Objects.requireNonNull(getCommand("logout")).setExecutor(accountCommands);
+        Objects.requireNonNull(getCommand("2fa")).setExecutor(accountCommands);
 
         CoreModuleBridge.tryRegister(this);
         getLogger().info("AETHERIUM LOGIN & SECURITY " + getDescription().getVersion()
@@ -137,7 +138,7 @@ public final class AetheriumLoginPlugin extends JavaPlugin {
             sender.sendMessage("§7Argon2id: §aconfigurado");
             sender.sendMessage("§7TOTP: §aAES-256-GCM + RFC 6238 (clave local)");
             sender.sendMessage("§7Integración CORE: §e" + CoreModuleBridge.status());
-            sender.sendMessage("§eComandos: /registro, /login, /logout");
+            sender.sendMessage("§eComandos: /registro, /login, /logout, /2fa");
             return true;
         }
         sender.sendMessage("§eUso: /asecurity status");

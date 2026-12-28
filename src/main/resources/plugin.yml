@@ -18,6 +18,9 @@ commands:
   logout:
     description: Cerrar tu sesión AETHERIUM.
     usage: /logout
+  2fa:
+    description: Configurar autenticación de dos factores AETHERIUM.
+    usage: /2fa
 permissions:
   aetherium.security.admin:
     description: Administrar y consultar AETHERIUM Login & Security.
