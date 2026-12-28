@@ -150,7 +150,7 @@ public final class AuthenticationService {
     }
 
     private static void wipe(char[] value) {
-        if (value != null) java.util.Arrays.fill(value, '\\0');
+        if (value != null) java.util.Arrays.fill(value, '\0');
     }
 
     private record Session(UUID accountId, long expiresAt) {}
