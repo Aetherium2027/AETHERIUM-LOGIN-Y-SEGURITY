@@ -9,7 +9,16 @@ commands:
     description: AETHERIUM Login & Security status.
     usage: /asecurity status
     permission: aetherium.security.admin
+  registro:
+    description: Crear tu cuenta AETHERIUM.
+    usage: /registro
+  login:
+    description: Iniciar sesión en tu cuenta AETHERIUM.
+    usage: /login
+  logout:
+    description: Cerrar tu sesión AETHERIUM.
+    usage: /logout
 permissions:
   aetherium.security.admin:
-    description: View AETHERIUM Login & Security status.
+    description: Administrar y consultar AETHERIUM Login & Security.
     default: op
