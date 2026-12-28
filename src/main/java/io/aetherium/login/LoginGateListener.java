@@ -63,12 +63,15 @@ public final class LoginGateListener implements Listener {
         if (blocked(event.getPlayer())) event.setCancelled(true);
     }
     @EventHandler public void onInventoryClick(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof org.bukkit.entity.Player player && blocked(player))
-            event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof org.bukkit.entity.Player player) || !blocked(player)) return;
+        // The private credential prompt is the only inventory interaction allowed before authentication.
+        if (event.getView().getTopInventory().getHolder() instanceof PasswordPrompt.PromptHolder) return;
+        event.setCancelled(true);
     }
     @EventHandler public void onInventoryDrag(InventoryDragEvent event) {
-        if (event.getWhoClicked() instanceof org.bukkit.entity.Player player && blocked(player))
-            event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof org.bukkit.entity.Player player) || !blocked(player)) return;
+        if (event.getView().getTopInventory().getHolder() instanceof PasswordPrompt.PromptHolder) return;
+        event.setCancelled(true);
     }
     @EventHandler public void onConsume(PlayerItemConsumeEvent event) {
         if (blocked(event.getPlayer())) event.setCancelled(true);
