@@ -19,6 +19,7 @@ import java.util.Base64;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class AetheriumLoginPlugin extends JavaPlugin {
@@ -53,7 +54,7 @@ public final class AetheriumLoginPlugin extends JavaPlugin {
             return;
         }
 
-        PasswordPrompt prompts = new PasswordPrompt();
+        PasswordPromptListener prompts = new PasswordPromptListener();
         AccountCommands accountCommands = new AccountCommands(this);
         getServer().getPluginManager().registerEvents(prompts, this);
         getServer().getPluginManager().registerEvents(new LoginGateListener(this), this);
