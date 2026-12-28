@@ -1,0 +1,21 @@
+storage:
+  # SQLite is local to the server. Back up the database while the server is stopped.
+  sqlite-file: accounts.db
+security:
+  argon2id:
+    iterations: 3
+    memory-kib: 65536
+    parallelism: 1
+  login:
+    max-attempts: 5
+    lockout-seconds: 300
+  totp:
+    issuer: AETHERIUM
+    digits: 6
+    period-seconds: 30
+    window: 1
+accounts:
+  # All players, including Minecraft Premium users, have an AETHERIUM account.
+  require-aetherium-account: true
+  require-2fa-for-admins: true
+  allow-player-2fa: true

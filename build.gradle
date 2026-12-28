@@ -1,0 +1,48 @@
+plugins { id "java" }
+
+group = providers.gradleProperty("maven_group").get()
+version = providers.gradleProperty("mod_version").get()
+
+repositories {
+    mavenCentral()
+    maven { url = "https://repo.papermc.io/repository/maven-public/" }
+}
+
+dependencies {
+    compileOnly "io.papermc.paper:paper-api:${paper_api_version}"
+    implementation "de.mkammerer:argon2-jvm:2.11"
+    implementation "org.xerial:sqlite-jdbc:3.49.1.0"
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 21
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("plugin.yml") { expand "version": project.version }
+}
+
+jar {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+}
+
+tasks.register("verifyPluginJar") {
+    dependsOn tasks.named("jar")
+    doLast {
+        def archive = tasks.named("jar").get().archiveFile.get().asFile
+        def zip = new java.util.zip.ZipFile(archive)
+        try {
+            ["plugin.yml", "io/aetherium/login/AetheriumLoginPlugin.class",
+             "org/sqlite/JDBC.class"].each { entry ->
+                if (zip.getEntry(entry) == null) throw new GradleException("Missing JAR entry: " + entry)
+            }
+        } finally { zip.close() }
+    }
+}
