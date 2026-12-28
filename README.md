@@ -1,33 +1,54 @@
 # AETHERIUM LOGIN & SECURITY
 
-Sistema centralizado de cuentas, autenticación y seguridad para el ecosistema AETHERIUM.
+Plugin Paper para cuentas AETHERIUM, autenticación y controles de seguridad.
 
-## Estado del proyecto
+## Estado de esta rama 0.1.0
 
-- Versión inicial planificada: **0.1.0**
-- Plataforma objetivo: **Paper 1.21.4 / Java 21**
-- Integración: **AETHERIUM-CORE** mediante su API pública de módulos.
-- Estado: inicialización del repositorio. La implementación se realizará en una rama de trabajo y mediante Pull Request; no se desarrollará directamente sobre `main`.
+Implementación inicial del backend:
+- Persistencia SQLite con cuentas ligadas al UUID de Minecraft.
+- Contraseñas con Argon2id; política mínima de 12 caracteres.
+- Límite de intentos y bloqueo temporal por cuenta.
+- TOTP RFC 6238, secretos cifrados con AES-256-GCM.
+- Tokens de sesión aleatorios, almacenados en memoria como hashes y con expiración de 12 horas.
+- Puente opcional al `ModuleRegistry` de AETHERIUM-CORE.
+- Workflow CI con Gradle 8.12.1 y Java 21.
 
-## Alcance
+**No es una versión lista para producción.** Todavía no existe el canal HTTPS privado ni la interfaz Fabric/Visual para que los jugadores envíen credenciales de forma segura. No se bloquea el acceso al servidor ni se solicitan contraseñas por chat.
 
-- Registro e inicio de sesión de cuentas AETHERIUM, incluidas cuentas que también utilizan Minecraft Premium.
-- Contraseñas almacenadas únicamente como hashes Argon2id con sal individual.
-- Segundo factor (TOTP): obligatorio para administradores y opcional para jugadores.
-- Recuperación segura de cuentas, limitación de intentos, protección contra fuerza bruta y gestión de sesiones.
-- Auditoría de seguridad sin registrar contraseñas, códigos 2FA ni tokens secretos.
-- Integración con AETHERIUM-CORE sin dependencia obligatoria para el arranque independiente.
+## Requisitos
 
-## Principios de seguridad
+- Paper 1.21.4
+- Java 21
+- Gradle 8.12.1
 
-La autenticación oficial de Minecraft y la cuenta AETHERIUM son pruebas de identidad distintas. Una sesión Premium válida no sustituye la contraseña ni el segundo factor de AETHERIUM. El servidor nunca debe confiar en datos de identidad enviados por el cliente.
+## Clave de cifrado TOTP
 
-Los secretos, claves de recuperación y credenciales de base de datos se gestionarán fuera del repositorio. No se deben subir secretos reales a Git.
+El plugin necesita una clave externa llamada `AETHERIUM_TOTP_KEY`. Generá 32 bytes aleatorios y codificalos en Base64; configurala como variable de entorno del proceso que ejecuta Paper. Nunca la guardes en Git, en `config.yml` ni en mensajes de consola.
 
-## Desarrollo
+Ejemplo de generación local (no subir el resultado al repositorio):
 
-El trabajo se realizará en ramas versionadas, con compilación automatizada y revisión mediante Pull Request. Ningún cambio se fusionará en `main` sin autorización explícita.
+```bash
+openssl rand -base64 32
+```
 
-## Próxima etapa
+Sin esta variable, SQLite puede inicializarse pero la API de autenticación permanece deshabilitada. La pérdida de la clave impide descifrar las semillas TOTP existentes; guardá una copia segura fuera del servidor.
 
-Crear la estructura Gradle y el plugin Paper 0.1.0, implementar el contrato de módulo para AETHERIUM-CORE y construir la primera capa de persistencia y autenticación.
+## Compilar
+
+```bash
+gradle clean verifyPluginJar
+```
+
+El JAR se genera en `build/libs/`.
+
+## Interfaz y transporte pendiente
+
+La interfaz debe enviar credenciales desde un cliente confiable a un endpoint HTTPS con certificado válido, protección anti-CSRF/replay, límites por IP y cuenta, y validación estricta del UUID en el servidor. No se aceptarán contraseñas en chat, comandos, plugin messages sin cifrado ni datos de identidad declarados por el cliente.
+
+## Integración CORE
+
+Se registra opcionalmente el módulo `aetherium:login-security` mediante el servicio público `ModuleRegistry` de AETHERIUM-CORE. CORE no es obligatorio para el almacenamiento y la API de autenticación.
+
+## Política
+
+Minecraft Premium ya autentica la sesión Microsoft; eso no reemplaza la cuenta AETHERIUM. La cuenta AETHERIUM tiene credenciales propias. 2FA obligatorio para administradores y opcional para jugadores, activable por cuenta.
