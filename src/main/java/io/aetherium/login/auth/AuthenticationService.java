@@ -13,10 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-/**
- * Backend authentication API. Call from an async worker, never from the Paper main thread.
- * It deliberately has no chat-command password interface.
- */
+/** Backend authentication API. Call from an async worker, never from the Paper main thread. */
 public final class AuthenticationService {
     private final AccountRepository repository;
     private final PasswordHasher hasher;
@@ -99,14 +96,14 @@ public final class AuthenticationService {
         return new LoginResult(LoginStatus.AUTHENTICATED, sessionToken, account.uuid());
     }
 
-    /** Seed is returned to the caller only for delivery through a private HTTPS client flow. */
+    /** Seed is returned only to a future authenticated private client flow. */
     public String beginTotpEnrollment(UUID uuid) throws SQLException {
         byte[] secret = Totp.newSecret();
-        String encrypted = secretCipher.encrypt(secret);
-        repository.setTotp(uuid, encrypted, false, Instant.now().getEpochSecond());
-        String seed = Totp.encodeSecret(secret);
-        java.util.Arrays.fill(secret, (byte) 0);
-        return seed;
+        try {
+            String encrypted = secretCipher.encrypt(secret);
+            repository.setTotp(uuid, encrypted, false, Instant.now().getEpochSecond());
+            return Totp.encodeSecret(secret);
+        } finally { java.util.Arrays.fill(secret, (byte) 0); }
     }
 
     public boolean confirmTotpEnrollment(UUID uuid, String code) throws SQLException {
@@ -121,7 +118,7 @@ public final class AuthenticationService {
     }
 
     public boolean validateSession(String token) {
-        if (token == null || token.length() < 40 || token.length() > 64) return false;
+        if (token == null || token.length() != 43) return false;
         String key = hashToken(token);
         Session session = sessions.get(key);
         if (session == null) return false;
@@ -138,8 +135,10 @@ public final class AuthenticationService {
     }
 
     public void revokeSession(String token) {
-        if (token != null) sessions.remove(hashToken(token));
+        if (token != null && token.length() == 43) sessions.remove(hashToken(token));
     }
+
+    public void clearSessions() { sessions.clear(); }
 
     private static String hashToken(String token) {
         try {
