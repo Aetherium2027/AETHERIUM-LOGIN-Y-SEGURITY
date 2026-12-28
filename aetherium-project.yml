@@ -1,0 +1,13 @@
+project: AETHERIUM-LOGIN-Y-SEGURITY
+module: login-security
+version: 0.1.0
+platform: paper
+minecraft: "1.21.4"
+java: 21
+core:
+  integration: optional-module-registry
+  required_api: "^0.4.0"
+security:
+  password_hash: argon2id
+  totp: RFC-6238
+  plaintext_password_storage: false
