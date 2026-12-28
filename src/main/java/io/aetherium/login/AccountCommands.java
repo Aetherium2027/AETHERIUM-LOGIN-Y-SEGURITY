@@ -131,7 +131,7 @@ public final class AccountCommands implements CommandExecutor {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             AuthenticationService.LoginResult result;
             try {
-                result = plugin.authentication().authenticate(username, password, totpCode, administrator);
+                result = plugin.authentication().authenticate(playerId, username, password, totpCode, administrator);
             } catch (Exception ex) {
                 Arrays.fill(retryCopy, '\0');
                 plugin.getLogger().warning("Authentication failed (" + ex.getClass().getSimpleName() + ").");
